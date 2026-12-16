@@ -1,0 +1,54 @@
+name: Build NetBuddy Customer Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'customer_app/**'
+      - '.github/workflows/build-android-apk.yml'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        working-directory: customer_app
+        run: flutter pub get
+
+      - name: Analyze Dart & Flutter code
+        working-directory: customer_app
+        run: flutter analyze
+
+      - name: Run unit & widget tests
+        working-directory: customer_app
+        run: flutter test
+
+      - name: Build Debug APK
+        working-directory: customer_app
+        run: flutter build apk --debug
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: netbuddy-customer-debug-apk
+          path: customer_app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14

@@ -1,0 +1,28 @@
+name = "netbuddy-router-support-api"
+main = "worker/index.ts"
+compatibility_date = "2024-12-30"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "netbuddy-router-support"
+database_id = "2d8f7659-a35d-4345-a0bf-7f8aea4b962a"
+migrations_dir = "migrations"
+
+[[durable_objects.bindings]]
+name = "SESSION_COORDINATOR"
+class_name = "SessionCoordinator"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SessionCoordinator"]
+
+[vars]
+APP_ORIGIN = "https://netbuddy-router-support-api.cosmicnet515.workers.dev"
+SESSION_CODE_TTL_SECONDS = "600"
+ACTIVE_SESSION_TTL_SECONDS = "1800"
