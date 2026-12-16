@@ -87,7 +87,49 @@ class SupportProvider extends ChangeNotifier {
       return;
     }
 
-    final remaining = persisted.remainingSecondsFrom(DateTime.now().toUtc());
+    var sessionToUse = persisted;
+    try {
+      final remote = await _api.getSessionStatus(appToken: persisted.appToken);
+      final remoteStatus = remote['status'] as String?;
+      if (remoteStatus == 'Ended') {
+        await _cleanupLocalSession();
+        _endReason = SessionEndReason.technicianEnded;
+        _flow = SupportUiFlow.finished;
+        notifyListeners();
+        return;
+      }
+      if (remoteStatus == 'Expired') {
+        await _cleanupLocalSession();
+        _endReason = SessionEndReason.expired;
+        _flow = SupportUiFlow.finished;
+        notifyListeners();
+        return;
+      }
+      if (remoteStatus == 'Active' && remote['expiresAt'] is String) {
+        sessionToUse = PersistedSession(
+          sessionId: persisted.sessionId,
+          appToken: persisted.appToken,
+          gatewayIp: (remote['gatewayIp'] as String?) ?? persisted.gatewayIp,
+          expiresAtIso: remote['expiresAt'] as String,
+          relayEnabled: remote['relayEnabled'] as bool? ?? persisted.relayEnabled,
+          relayUrl: (remote['relayUrl'] as String?) ?? persisted.relayUrl,
+        );
+        await storage.saveSession(sessionToUse);
+      }
+    } on AppException catch (e) {
+      if (e.kind == SupportErrorKind.sessionRevoked) {
+        await _cleanupLocalSession();
+        _endReason = SessionEndReason.revoked;
+        _flow = SupportUiFlow.finished;
+        notifyListeners();
+        return;
+      }
+      // Continue with persisted session when temporarily offline.
+    } catch (_) {
+      // Continue with persisted session when offline.
+    }
+
+    final remaining = sessionToUse.remainingSecondsFrom(DateTime.now().toUtc());
     if (remaining <= 0) {
       await _cleanupLocalSession();
       _endReason = SessionEndReason.expired;
@@ -96,12 +138,12 @@ class SupportProvider extends ChangeNotifier {
       return;
     }
 
-    if (!persisted.relayEnabled || persisted.relayUrl == null) {
+    if (!sessionToUse.relayEnabled || sessionToUse.relayUrl == null) {
       await _cleanupLocalSession();
       return;
     }
 
-    _activeSession = persisted;
+    _activeSession = sessionToUse;
     _remainingSeconds = remaining;
     _flow = SupportUiFlow.active;
     _startAuthoritativeTimer();
@@ -111,13 +153,13 @@ class SupportProvider extends ChangeNotifier {
       await _relay.connect(
         consent: ConsentResponse(
           ok: true,
-          relayEnabled: persisted.relayEnabled,
+          relayEnabled: sessionToUse.relayEnabled,
           message: 'Reconnecting active session...',
-          relayUrl: persisted.relayUrl,
-          expiresAtIso: persisted.expiresAtIso,
+          relayUrl: sessionToUse.relayUrl,
+          expiresAtIso: sessionToUse.expiresAtIso,
         ),
-        appToken: persisted.appToken,
-        gatewayIp: persisted.gatewayIp,
+        appToken: sessionToUse.appToken,
+        gatewayIp: sessionToUse.gatewayIp,
       );
       _listenToRelayEvents();
     } catch (_) {

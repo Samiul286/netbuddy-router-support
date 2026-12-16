@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Activity, ArrowUpRight, Bell, Check, ChevronDown, CircleHelp, Clock3, Copy, LayoutDashboard, LogOut, Menu, Plus, RadioTower, RefreshCw, Router, Search, ShieldCheck, Signal, X } from "lucide-react";
-import { api, type Session } from "./api";
+import { api, API, type Session } from "./api";
 
 const fmt = (s?:string|null) => s ? new Date(s).toLocaleString() : "—";
 const timeLeft = (s?:string|null) => {
@@ -42,9 +42,18 @@ function App() {
     try { const r=await api.create(customer,note); setNewCode(r.code); setSessions(v=>[r.session,...v]); setCustomer("");setNote(""); }
     catch(e) { setError(e instanceof Error?e.message:"Could not create session"); }
   }
+  async function openRouter(id:string) {
+    setError("");
+    try {
+      const res = await api.open(id);
+      window.open(`${API}${res.proxyUrl}`, "_blank", "noopener");
+    } catch(e) {
+      setError(e instanceof Error ? e.message : "Could not open router");
+    }
+  }
   async function endSession(id:string) {
     if(!confirm("End this support session immediately?")) return;
-    try { await api.end(id); await load(); } catch(e) { setError(e instanceof Error?e.message:"Could not end session"); }
+    try { await api.end(id); await load(); } catch(e) { setError(e instanceof Error ? e.message : "Could not end session"); }
   }
   const filtered=useMemo(()=>sessions.filter(s=>(filter==="All"||s.status===filter) && `${s.customer_username||""} ${s.note||""} ${s.id}`.toLowerCase().includes(search.toLowerCase())),[sessions,filter,search]);
   const active=sessions.filter(s=>s.status==="Active").length;
@@ -68,11 +77,11 @@ function App() {
         <section className="panel"><div className="panel-head"><div><h2>Support sessions</h2><p>Track customer connections and manage active support.</p></div><button className="outline-btn" onClick={()=>void load()}><RefreshCw size={15} className={loading?"spin":""}/> Refresh</button></div>
           <div className="table-tools"><div className="searchbox"><Search size={16}/><input placeholder="Search customer or note..." value={search} onChange={e=>setSearch(e.target.value)}/></div><div className="filter-tabs">{["All","Waiting","Active","Ended","Expired","Failed"].map(x=><button key={x} className={filter===x?"active":""} onClick={()=>setFilter(x)}>{x}</button>)}</div></div>
           <div className="table-wrap"><table><thead><tr><th>CUSTOMER / SESSION</th><th>STATUS</th><th>CREATED</th><th>TIME REMAINING</th><th>TECHNICIAN</th><th></th></tr></thead><tbody>
-            {filtered.map(s=><tr key={s.id}><td><div className="customer-cell"><div className="customer-avatar">{(s.customer_username||"CU").slice(0,2).toUpperCase()}</div><div><strong>{s.customer_username||"Customer not specified"}</strong><small>{s.note||`ID: ${s.id.slice(0,8)}…`}</small></div></div></td><td><Status status={s.status}/></td><td>{fmt(s.created_at)}</td><td><span className="time-cell">{s.status==="Waiting"?timeLeft(s.code_expires_at):s.status==="Active"?timeLeft(s.expires_at):"—"}</span></td><td>{s.technician_email||"Administrator"}</td><td>{s.status==="Active"||s.status==="Waiting"?<button className="table-action danger" onClick={()=>void endSession(s.id)}>End</button>:<span className="muted-dash">—</span>}</td></tr>)}
+            {filtered.map(s=><tr key={s.id}><td><div className="customer-cell"><div className="customer-avatar">{(s.customer_username||"CU").slice(0,2).toUpperCase()}</div><div><strong>{s.customer_username||"Customer not specified"}</strong><small>{s.gateway_ip?`Gateway: ${s.gateway_ip}${s.note?` · ${s.note}`:""}`:(s.note||`ID: ${s.id.slice(0,8)}…`)}</small></div></div></td><td><Status status={s.status}/></td><td>{fmt(s.created_at)}</td><td><span className="time-cell">{s.status==="Waiting"?timeLeft(s.code_expires_at):s.status==="Active"?timeLeft(s.expires_at):"—"}</span></td><td>{s.technician_email||"Administrator"}</td><td>{s.status==="Active"?<div style={{display:"flex",gap:"8px",justifyContent:"flex-end"}}><button className="table-action" onClick={()=>void openRouter(s.id)}>Open Router</button><button className="table-action danger" onClick={()=>void endSession(s.id)}>End</button></div>:s.status==="Waiting"?<button className="table-action danger" onClick={()=>void endSession(s.id)}>End</button>:<span className="muted-dash">—</span>}</td></tr>)}
             {!filtered.length&&<tr><td colSpan={6}><div className="empty"><div className="empty-icon"><RadioTower size={22}/></div><strong>{search||filter!=="All"?"No matching sessions":"No support sessions yet"}</strong><p>{search||filter!=="All"?"Try changing your search or filter.":"Create a session to generate a one-time customer support code."}</p>{!search&&filter==="All"&&<button className="outline-btn" onClick={()=>setModal(true)}><Plus size={15}/> Create first session</button>}</div></td></tr>}
           </tbody></table></div><div className="table-foot"><span>Showing <strong>{filtered.length}</strong> of <strong>{sessions.length}</strong> sessions</span><span>Auto-refreshes every 5 seconds</span></div>
         </section>
-        <div className="notice"><div className="notice-icon"><ShieldCheck size={19}/></div><div><strong>Security-first support</strong><p>Router relay access remains disabled until the outbound tunnel prototype passes session-isolation and private-host validation tests.</p></div><span className="notice-tag">RELAY DISABLED</span></div>
+        <div className="notice"><div className="notice-icon"><ShieldCheck size={19}/></div><div><strong>Authenticated router relay</strong><p>Sessions enforce explicit customer consent, private gateway binding (ports 80/443 only), and immediate revocation on end or expiry.</p></div><span className="notice-tag">RELAY ENABLED</span></div>
         <footer>© {new Date().getFullYear()} NetBuddy <span>•</span> Router Support Console <span>•</span> MVP 0.1.0</footer>
       </div>
     </main>

@@ -48,6 +48,7 @@ class WebSocketRelayService implements RelayTransport {
 
   WebSocketChannel? _channel;
   StreamSubscription<dynamic>? _subscription;
+  Timer? _pingTimer;
   int _bytes = 0;
   String? _approvedGatewayIp;
 
@@ -116,9 +117,17 @@ class WebSocketRelayService implements RelayTransport {
 
           if (type == 'ready') {
             if (!readyCompleter.isCompleted) readyCompleter.complete();
+            _startKeepAlive();
             _eventsController.add(
               RelayEvent(RelayEventType.connected, bytesTransferred: _bytes),
             );
+          } else if (type == 'error') {
+            final errMsg = msg['error'] as String? ?? 'Relay authentication failed.';
+            if (!readyCompleter.isCompleted) {
+              readyCompleter.completeError(
+                AppException(errMsg, kind: SupportErrorKind.sessionRevoked),
+              );
+            }
           } else if (type == 'http_request') {
             await _handleForwardedHttpRequest(msg);
           } else if (type == 'ended') {
@@ -238,13 +247,41 @@ class WebSocketRelayService implements RelayTransport {
       _eventsController.add(
         RelayEvent(RelayEventType.dataTransferred, bytesTransferred: _bytes),
       );
+    } catch (e) {
+      final errPayload = jsonEncode({
+        'type': 'http_response',
+        'requestId': requestId,
+        'status': 502,
+        'headers': const {'Content-Type': 'text/plain; charset=utf-8'},
+        'bodyBase64': base64Encode(
+          utf8.encode('Router connection error on $gatewayIp:$port: $e'),
+        ),
+        'error': e.toString(),
+      });
+      channel.sink.add(errPayload);
     } finally {
       client.close(force: true);
     }
   }
 
+  void _startKeepAlive() {
+    _pingTimer?.cancel();
+    _pingTimer = Timer.periodic(const Duration(seconds: 25), (_) {
+      final channel = _channel;
+      if (channel != null) {
+        try {
+          channel.sink.add(jsonEncode({'type': 'ping'}));
+        } catch (_) {
+          // Disconnect event will handle cleanup.
+        }
+      }
+    });
+  }
+
   @override
   Future<void> disconnect() async {
+    _pingTimer?.cancel();
+    _pingTimer = null;
     await _subscription?.cancel();
     _subscription = null;
     await _channel?.sink.close();

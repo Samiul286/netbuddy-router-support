@@ -105,6 +105,24 @@ class ApiService {
     }
   }
 
+  Future<Map<String, dynamic>> getSessionStatus({
+    required String appToken,
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/api/app/session',
+        options: Options(
+          headers: <String, String>{
+            'Authorization': 'Bearer $appToken',
+          },
+        ),
+      );
+      return response.data ?? const <String, dynamic>{};
+    } on DioException catch (e) {
+      throw _handleDioError(e);
+    }
+  }
+
   AppException _handleDioError(DioException error) {
     if (error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.receiveTimeout ||

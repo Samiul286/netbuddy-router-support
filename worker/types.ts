@@ -12,3 +12,4 @@ export interface Env {
 export type SessionStatus = "Waiting" | "Active" | "Ended" | "Expired" | "Failed";
 export interface AdminClaims { sub: string; email: string; aud: "admin"; exp: number }
 export interface AppClaims { sub: string; aud: "app"; scope: "session:connect"; exp: number }
+export interface BrowserClaims { sub: string; adminId: string; aud: "browser"; exp: number }

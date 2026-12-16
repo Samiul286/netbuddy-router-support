@@ -18,5 +18,7 @@ export const api = {
   login: (email:string,password:string) => request<{token:string;admin:{email:string}}>("/api/auth/login",{method:"POST",body:JSON.stringify({email,password})}),
   sessions: () => request<{sessions:Session[]}>("/api/admin/sessions"),
   create: (customerUsername:string,note:string) => request<{session:Session;code:string}>("/api/admin/sessions",{method:"POST",body:JSON.stringify({customerUsername,note})}),
+  open: (id:string) => request<{ok:boolean;gatewayIp:string;proxyUrl:string}>(`/api/admin/sessions/${id}/open`,{method:"POST"}),
   end: (id:string) => request<{ok:boolean}>(`/api/admin/sessions/${id}/end`,{method:"POST"})
 };
+export { API };
