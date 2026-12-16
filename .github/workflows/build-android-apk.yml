@@ -46,9 +46,20 @@ jobs:
         working-directory: customer_app
         run: flutter build apk --debug
 
+      - name: Build Release APK
+        working-directory: customer_app
+        run: flutter build apk --release
+
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: netbuddy-customer-debug-apk
           path: customer_app/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 14
+
+      - name: Upload Release APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: netbuddy-customer-release-apk
+          path: customer_app/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
