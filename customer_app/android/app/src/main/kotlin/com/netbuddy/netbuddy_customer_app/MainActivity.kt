@@ -1,12 +1,16 @@
 package com.netbuddy.netbuddy_customer_app
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -48,6 +52,18 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "startForegroundService" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(
+                                this,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            ActivityCompat.requestPermissions(
+                                this,
+                                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                4101,
+                            )
+                        }
                         val sessionId = call.argument<String>("sessionId") ?: ""
                         val gatewayIp = call.argument<String>("gatewayIp") ?: ""
                         NetBuddyForegroundService.start(this, sessionId, gatewayIp)
